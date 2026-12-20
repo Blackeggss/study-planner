@@ -57,3 +57,7 @@ h2 { font-size: 13px; color: var(--muted); font-weight: 700; margin: 0 0 8px; }
 .block.fixed { border-left-color: var(--muted); color: var(--muted); }
 .block.done { opacity: 0.6; }
 .now-line { position: absolute; left: 40px; right: 0; border-top: 2px solid var(--now); z-index: 1; }
+
+.stopwatch { display: flex; align-items: center; gap: 8px; }
+.stopwatch select { font: inherit; max-width: 40vw; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); color: var(--text); padding: 5px 6px; }
+.stopwatch .elapsed { font-weight: 700; min-width: 5.5em; text-align: right; }

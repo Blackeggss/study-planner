@@ -19,6 +19,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     blocks: mergeRecords(local.blocks, remote.blocks),
     fixedRules: mergeRecords(local.fixedRules, remote.fixedRules),
     studyWindows: mergeRecords(local.studyWindows, remote.studyWindows),
+    timers: mergeRecords(local.timers ?? [], remote.timers ?? []),
     settings: local.settings.updatedAt >= remote.settings.updatedAt ? local.settings : remote.settings,
   }
 }

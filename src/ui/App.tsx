@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { dateKey } from '../model/time'
+import { Stopwatch } from './Stopwatch'
 import { Timeline } from './Timeline'
 import { useOnline } from './useOnline'
 
@@ -16,6 +17,7 @@ export function App() {
         <h1>勉強計画</h1>
         <span className="spacer" />
         {!online && <span className="offline">オフライン（Claude連携・同期は停止中）</span>}
+        <Stopwatch />
       </header>
       <main className="columns">
         <section className={tab === 'today' ? 'active' : ''}>

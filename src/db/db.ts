@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Block, FixedRule, Settings, StudyWindow, Subject, Task } from '../model/types'
+import type { Block, FixedRule, Settings, StudyWindow, Subject, Task, TimerSession } from '../model/types'
 
 /** 端末内の正本（オフラインでも全部ここで動く） */
 export class StudyDB extends Dexie {
@@ -8,6 +8,7 @@ export class StudyDB extends Dexie {
   blocks!: Table<Block, string>
   fixedRules!: Table<FixedRule, string>
   studyWindows!: Table<StudyWindow, string>
+  timers!: Table<TimerSession, string>
   settings!: Table<Settings, string>
   /** 同期の状態（最後に取り込んだ GitHub 上のファイル sha など） */
   meta!: Table<{ key: string; value: unknown }, string>
@@ -23,6 +24,7 @@ export class StudyDB extends Dexie {
       settings: 'id',
       meta: 'key',
     })
+    this.version(2).stores({ timers: 'id, start, end, blockId, updatedAt' })
   }
 }
 

@@ -116,6 +116,22 @@ export const DEFAULT_SETTINGS: Settings = {
   previewDays: 7,
 }
 
+/**
+ * ストップウォッチで計った1区間。題名を切り替えると区間が分かれる。
+ * 記録はストップウォッチの区間が最優先で、計っていない時間だけ予定（Block）から数える。
+ */
+export interface TimerSession extends BaseRecord {
+  title: string
+  blockId: string | null
+  taskId: string | null
+  subjectId: string | null
+  start: string
+  /** 計測中は null */
+  end: string | null
+  /** 予定終了を超えた通知を出したか（重複通知を防ぐ） */
+  overrunNotified?: boolean
+}
+
 /** 同期・Claude 連携でやり取りする丸ごとの状態 */
 export interface Snapshot {
   schemaVersion: 1
@@ -125,5 +141,6 @@ export interface Snapshot {
   blocks: Block[]
   fixedRules: FixedRule[]
   studyWindows: StudyWindow[]
+  timers: TimerSession[]
   settings: Settings
 }
