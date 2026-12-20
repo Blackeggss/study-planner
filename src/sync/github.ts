@@ -32,15 +32,35 @@ async function gh(cfg: GitHubConfig, path: string, init?: RequestInit) {
   return res
 }
 
-const b64encode = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
+/** 大きなデータでもスタックがあふれないよう、少しずつ文字列にしてから base64 にする */
+function b64encode(s: string): string {
+  const bytes = new TextEncoder().encode(s)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
 const b64decode = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, '')), (c) => c.charCodeAt(0)))
+
+/**
+ * ファイルの中身を読む。1MB を超えるファイルは contents API が中身を返さないので、
+ * blob API（100MB まで）で取り直す。
+ */
+async function readFile(cfg: GitHubConfig, body: { content?: string; encoding?: string; sha: string }): Promise<string> {
+  if (body.content && body.encoding === 'base64') return b64decode(body.content)
+  const res = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/git/blobs/${body.sha}`, {
+    headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${cfg.token}` },
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new Error(`blob failed: ${res.status}`)
+  return b64decode((await res.json()).content)
+}
 
 export async function pullState(cfg: GitHubConfig): Promise<{ snapshot: Snapshot | null; sha?: string }> {
   const res = await gh(cfg, `${STATE_PATH}?ref=${cfg.branch ?? 'main'}`)
   if (res.status === 404) return { snapshot: null }
   if (!res.ok) throw new Error(`pull failed: ${res.status}`)
   const body = await res.json()
-  return { snapshot: JSON.parse(b64decode(body.content)), sha: body.sha }
+  return { snapshot: JSON.parse(await readFile(cfg, body)), sha: body.sha }
 }
 
 /** 取得→マージ→書き戻し。競合したら最大3回やり直す。マージ後の状態を返す */
@@ -73,7 +93,7 @@ export async function listProposals(cfg: GitHubConfig): Promise<{ proposal: Prop
   for (const f of files.filter((x) => x.name.endsWith('.json'))) {
     const r = await gh(cfg, f.path)
     const body = await r.json()
-    out.push({ proposal: JSON.parse(b64decode(body.content)) as Proposal, path: f.path, sha: f.sha })
+    out.push({ proposal: JSON.parse(await readFile(cfg, body)) as Proposal, path: f.path, sha: f.sha })
   }
   return out
 }
