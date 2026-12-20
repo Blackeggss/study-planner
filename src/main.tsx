@@ -6,7 +6,7 @@ import './styles.css'
 import { seedIfEmpty } from './db/seed'
 import { expandUpcoming } from './db/expandUpcoming'
 
-void seedIfEmpty().then(expandUpcoming)
+void seedIfEmpty().then(() => expandUpcoming())
 
 registerSW({ immediate: true })
 createRoot(document.getElementById('root')!).render(
