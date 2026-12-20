@@ -57,3 +57,29 @@ describe('diffBlocks', () => {
     if (c[0].type === 'move') expect(c[0].after.id).toBe(a.id)
   })
 })
+
+describe('追加の指定', () => {
+  const now = at('2026-12-21', '07:00')
+  const hm = (iso: string) => new Date(iso).toTimeString().slice(0, 5)
+
+  it('期日の時刻より後には置かない', () => {
+    const t = task({ dueDate: '2026-12-21', dueTime: '13:00', totalAmount: 20 })
+    const r = allocate({ now, tasks: [t], blocks: [], windows: everyday('12:00', '18:00'), settings: DEFAULT_SETTINGS, newId: id })
+    for (const b of r.planned) expect(new Date(b.end) <= at('2026-12-21', '13:00')).toBe(true)
+    expect(r.shortages[0].amount).toBeGreaterThan(0)
+  })
+
+  it('毎日やる課題は各日に1コマずつ', () => {
+    const t = task({ daily: { minutes: 45 }, dueDate: '2026-12-23', totalAmount: 0 })
+    const r = allocate({ now, tasks: [t], blocks: [], windows: everyday('19:00', '22:00'), settings: DEFAULT_SETTINGS, newId: id })
+    expect(r.planned.map((b) => b.start.slice(0, 10)).length).toBe(3)
+    expect(r.planned.every((b) => (new Date(b.end).getTime() - new Date(b.start).getTime()) / 60000 === 45)).toBe(true)
+  })
+
+  it('分割指定は同じ日に順番どおり置く', () => {
+    const t = task({ split: [60, 60], amountPerSession: 1, totalAmount: 1, dueDate: '2026-12-21' })
+    const r = allocate({ now, tasks: [t], blocks: [], windows: everyday('14:00', '18:00'), settings: DEFAULT_SETTINGS, newId: id })
+    expect(r.planned.map((b) => [hm(b.start), hm(b.end)])).toEqual([['14:00', '15:00'], ['15:10', '16:10']])
+    expect(r.planned[0].amount).toBe(1)
+  })
+})

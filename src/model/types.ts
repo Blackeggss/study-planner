@@ -45,6 +45,19 @@ export interface Task extends BaseRecord {
   startDate?: string
   /** 期日 'YYYY-MM-DD' */
   dueDate: string
+  /** 期日の時刻 'HH:mm'（例 1/8 13時まで）。期日当日はこの時刻までに終わる枠にだけ入れる */
+  dueTime?: string
+  /**
+   * 1回を複数コマに分けて同じ日に入れる（分の配列。順番どおりに置く）。
+   * 例: 暗記を [45, 30] に分ける／問題を解いて同じ日に解き直す [60, 60]
+   * 指定時は1回分の量（amountPerSession）を最初のコマに記録する。
+   */
+  split?: number[]
+  /**
+   * 毎日やる課題（例: 英語を毎日45分）。指定時は量ではなく時間で、
+   * startDate〜dueDate の各日（weekdays 指定があればその曜日だけ）に1コマずつ置く。
+   */
+  daily?: { minutes: number; weekdays?: number[] }
   memo?: string
 }
 
@@ -81,6 +94,14 @@ export interface FixedRule extends BaseRecord {
   validFrom?: string
   validUntil?: string
   subjectId?: string | null
+  /** 'fixed'=学校・塾など（記録に数えない）、'study'=時刻の決まった勉強（例 起床後に単語10分。記録に数える） */
+  kind?: 'fixed' | 'study'
+  taskId?: string | null
+  /** 展開しない日（祝日・休校日など） */
+  exceptDates?: string[]
+  /** 隔週など。anchorDate を含む週を1週目として N 週ごと（A/B週なら 2 で、A週と B週で anchorDate を1週ずらす） */
+  everyNWeeks?: number
+  anchorDate?: string
 }
 
 /** 曜日ごとの「勉強に使える時間帯」。ここから固定予定を引いた残りが空き枠 */

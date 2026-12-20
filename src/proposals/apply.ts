@@ -18,10 +18,17 @@ export async function previewProposal(p: Proposal): Promise<Change[]> {
 export async function applyProposal(p: Proposal): Promise<void> {
   const now = new Date().toISOString()
   const touch = <T extends { updatedAt: string }>(xs: T[] = []) => xs.map((x) => ({ ...x, updatedAt: now }))
-  await db.transaction('rw', [db.subjects, db.tasks, db.blocks, db.fixedRules], async () => {
+  await db.transaction('rw', [db.subjects, db.tasks, db.blocks, db.fixedRules, db.studyWindows], async () => {
     await db.subjects.bulkPut(touch(p.upsert.subjects))
     await db.tasks.bulkPut(touch(p.upsert.tasks))
     await db.fixedRules.bulkPut(touch(p.upsert.fixedRules))
+    if (p.upsert.studyWindows?.length) {
+      // 提案に出てきた曜日の時間帯は丸ごと置き換える
+      const days = new Set(p.upsert.studyWindows.map((w) => w.weekday))
+      const old = await db.studyWindows.filter((w) => days.has(w.weekday) && !w.deleted).toArray()
+      await db.studyWindows.bulkPut(old.map((w) => ({ ...w, deleted: true, updatedAt: now })))
+      await db.studyWindows.bulkPut(touch(p.upsert.studyWindows))
+    }
     await db.blocks.bulkPut(touch(p.upsert.blocks))
     for (const id of p.removeBlockIds ?? []) await db.blocks.update(id, { deleted: true, updatedAt: now })
   })

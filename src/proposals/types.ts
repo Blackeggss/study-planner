@@ -1,4 +1,4 @@
-import type { Block, FixedRule, Subject, Task } from '../model/types'
+import type { Block, FixedRule, StudyWindow, Subject, Task } from '../model/types'
 
 /**
  * Claude（チャット）からアプリへの変更提案。proposals/<id>.json に置かれ、
@@ -19,6 +19,8 @@ export interface Proposal {
     tasks?: Task[]
     blocks?: Block[]
     fixedRules?: FixedRule[]
+    /** 曜日ごとの勉強可能時間帯。指定した曜日の既存の時間帯は置き換える */
+    studyWindows?: StudyWindow[]
   }
   /** 削除する Block の id（墓石にする） */
   removeBlockIds?: string[]
