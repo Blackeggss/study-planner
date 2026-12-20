@@ -1,10 +1,12 @@
 import { db } from '../db/db'
 import type { Block } from '../model/types'
 import type { Proposal } from './types'
+import { normalizeTimes } from '../model/time'
 import { diffBlocks, type Change } from '../scheduler/diff'
 
 /** 提案を今の DB と比べたプレビュー差分 */
-export async function previewProposal(p: Proposal): Promise<Change[]> {
+export async function previewProposal(raw: Proposal): Promise<Change[]> {
+  const p = normalizeProposal(raw)
   const ids = [...(p.upsert.blocks ?? []).map((b) => b.id), ...(p.removeBlockIds ?? [])]
   const before = (await db.blocks.bulkGet(ids)).filter((b): b is Block => !!b && !b.deleted)
   const after = [
@@ -15,7 +17,8 @@ export async function previewProposal(p: Proposal): Promise<Change[]> {
 }
 
 /** ワンタップ反映 */
-export async function applyProposal(p: Proposal): Promise<void> {
+export async function applyProposal(raw: Proposal): Promise<void> {
+  const p = normalizeProposal(raw)
   const now = new Date().toISOString()
   const touch = <T extends { updatedAt: string }>(xs: T[] = []) => xs.map((x) => ({ ...x, updatedAt: now }))
   await db.transaction('rw', [db.subjects, db.tasks, db.blocks, db.fixedRules, db.studyWindows], async () => {
@@ -32,4 +35,9 @@ export async function applyProposal(p: Proposal): Promise<void> {
     await db.blocks.bulkPut(touch(p.upsert.blocks))
     for (const id of p.removeBlockIds ?? []) await db.blocks.update(id, { deleted: true, updatedAt: now })
   })
+}
+
+/** 提案の予定の時刻をアプリの形式（UTC の ISO）にそろえる */
+export function normalizeProposal(p: Proposal): Proposal {
+  return { ...p, upsert: { ...p.upsert, blocks: p.upsert.blocks?.map(normalizeTimes) } }
 }

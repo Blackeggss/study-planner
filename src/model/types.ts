@@ -149,6 +149,8 @@ export interface TimerSession extends BaseRecord {
   start: string
   /** 計測中は null */
   end: string | null
+  /** 1回の計測（開始〜記録/リセット）。一時停止や題名切り替えで区間が分かれても同じ */
+  runId?: string
   /** 予定終了を超えた通知を出したか（重複通知を防ぐ） */
   overrunNotified?: boolean
 }

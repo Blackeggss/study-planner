@@ -1,4 +1,5 @@
 import { db } from './db'
+import { normalizeTimes } from '../model/time'
 import { DEFAULT_SETTINGS, type Snapshot } from '../model/types'
 
 export async function exportSnapshot(): Promise<Snapshot> {
@@ -29,10 +30,10 @@ export async function importSnapshot(s: Snapshot): Promise<void> {
     await Promise.all([
       db.subjects.bulkPut(s.subjects),
       db.tasks.bulkPut(s.tasks),
-      db.blocks.bulkPut(s.blocks),
+      db.blocks.bulkPut(s.blocks.map(normalizeTimes)),
       db.fixedRules.bulkPut(s.fixedRules),
       db.studyWindows.bulkPut(s.studyWindows),
-      db.timers.bulkPut(s.timers ?? []),
+      db.timers.bulkPut((s.timers ?? []).map(normalizeTimes)),
       db.settings.put(s.settings),
     ])
   })

@@ -1,56 +1,72 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { dateKey } from '../model/time'
+import { DayNav } from './DayNav'
+import { Records } from './Records'
 import { Stopwatch } from './Stopwatch'
 import { SyncPanel } from './SyncPanel'
 import { Timeline } from './Timeline'
+import { TodoList } from './TodoList'
 import { useOnline } from './useOnline'
 
-type Tab = 'today' | 'timeline' | 'records' | 'add'
+type Tab = 'todo' | 'timeline' | 'records'
 
-/** 画面の骨組み。PC=3列、iPhone=1列＋下部タブ */
+/** PC=3列（やること・タイムライン・記録）、iPhone=1列＋下部タブ。日付は3つで共通 */
 export function App() {
   const [tab, setTab] = useState<Tab>('timeline')
   const [syncOpen, setSyncOpen] = useState(false)
+  const [date, setDateState] = useState(() => dateKey(new Date()))
+  const setDate = useCallback((d: string) => setDateState(d), [])
   const online = useOnline()
-  const today = dateKey(new Date())
+
   return (
     <div className="app">
       <header className="topbar">
         <h1>勉強計画</h1>
+        {!online && <span className="offline">オフライン</span>}
         <span className="spacer" />
-        {!online && <span className="offline">オフライン（Claude連携・同期は停止中）</span>}
+        <button className="sync-btn" onClick={() => setSyncOpen((v) => !v)} aria-pressed={syncOpen} title="同期とClaudeからの提案">
+          同期・提案
+        </button>
         <Stopwatch />
-        <button onClick={() => setSyncOpen(true)}>同期・提案</button>
       </header>
       {syncOpen ? (
         <main style={{ overflow: 'auto' }}>
           <SyncPanel onClose={() => setSyncOpen(false)} />
         </main>
       ) : (
-      <main className="columns">
-        <section className={tab === 'today' ? 'active' : ''}>
-          <h2>今日やること</h2>
-          {/* TODO: 課題ごとの今日の量と所要時間、完了チェック */}
-        </section>
-        <section className={tab === 'timeline' ? 'active' : ''}>
-          <Timeline date={today} />
-        </section>
-        <section className={tab === 'records' ? 'active' : ''}>
-          <h2>記録</h2>
-          {/* TODO: 教科別割合・推移・今日の時間帯 */}
-        </section>
-      </main>
+        <main className="main">
+          <DayNav date={date} onChange={setDate} />
+          <div className="columns">
+            <section className={`col col-todo${tab === 'todo' ? ' active' : ''}`}>
+              <h2>やること</h2>
+              <TodoList date={date} />
+            </section>
+            <section className={`col col-timeline${tab === 'timeline' ? ' active' : ''}`}>
+              <Timeline date={date} onChangeDate={setDate} />
+            </section>
+            <section className={`col col-records${tab === 'records' ? ' active' : ''}`}>
+              <h2>記録</h2>
+              <Records date={date} />
+            </section>
+          </div>
+        </main>
       )}
       <nav className="tabs">
         {(
           [
-            ['today', '今日'],
+            ['todo', 'やること'],
             ['timeline', '予定表'],
             ['records', '記録'],
-            ['add', '追加'],
           ] as const
         ).map(([k, l]) => (
-          <button key={k} aria-current={tab === k} onClick={() => setTab(k)}>
+          <button
+            key={k}
+            aria-current={tab === k && !syncOpen}
+            onClick={() => {
+              setSyncOpen(false)
+              setTab(k)
+            }}
+          >
             {l}
           </button>
         ))}

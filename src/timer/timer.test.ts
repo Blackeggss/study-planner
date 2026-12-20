@@ -37,3 +37,12 @@ describe('reflowAfter', () => {
     expect(moved.map((b) => [b.id, hm(b.start), hm(b.end)])).toEqual([['B', '19:20', '19:50']])
   })
 })
+
+import { bucketize } from './buckets'
+describe('bucketize', () => {
+  it('時間をまたぐ区間を枠ごとに分ける', () => {
+    const iv = [{ start: at(D, '09:40'), end: at(D, '10:30'), title: '', subjectId: 's', taskId: null, source: 'timer' as const }]
+    const r = bucketize(iv, [at(D, '09:00'), at(D, '10:00'), at(D, '11:00')])
+    expect(r.map((m) => m.get('s'))).toEqual([20, 30])
+  })
+})

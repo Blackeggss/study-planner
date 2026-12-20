@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { normalizeTimes } from '../model/time'
 import type { Block, FixedRule, Settings, StudyWindow, Subject, Task, TimerSession } from '../model/types'
 
 /** 端末内の正本（オフラインでも全部ここで動く） */
@@ -25,6 +26,11 @@ export class StudyDB extends Dexie {
       meta: 'key',
     })
     this.version(2).stores({ timers: 'id, start, end, blockId, updatedAt' })
+    // 時刻を UTC の ISO 形式にそろえる（'+09:00' 付きのデータが混ざっていたため）
+    this.version(3).upgrade(async (tx) => {
+      await tx.table('blocks').toCollection().modify((b: Block) => Object.assign(b, normalizeTimes(b)))
+      await tx.table('timers').toCollection().modify((t: TimerSession) => Object.assign(t, normalizeTimes(t)))
+    })
   }
 }
 

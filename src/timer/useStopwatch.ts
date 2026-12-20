@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, type Block, type TimerSession } from '../model/types'
 import { reflowAfter } from './reflow'
 
 const OVERRUN_CHECK_MS = 30_000
+const RUN_KEY = 'stopwatchRun'
 
 /** 今の時刻にかかっている予定、なければ今日このあと最初の予定 */
 export async function currentOrNextBlock(now = new Date()): Promise<Block | undefined> {
@@ -28,6 +29,12 @@ export interface TimerTarget {
 
 export const targetOf = (b: Block): TimerTarget => ({ title: b.title, blockId: b.id, taskId: b.taskId, subjectId: b.subjectId })
 
+/** 計測中・一時停止中の1回分の状態（端末ごと。meta テーブルに保存） */
+interface RunState {
+  runId: string
+  target: TimerTarget
+}
+
 async function notify(title: string, body: string) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return
   const reg = await navigator.serviceWorker?.getRegistration()
@@ -35,57 +42,87 @@ async function notify(title: string, body: string) {
   else new Notification(title, { body })
 }
 
+/**
+ * ストップウォッチ。
+ * 開始 → (一時停止 ⇄ 再開) → 記録 で1回分。リセットはその回の区間をすべて取り消す。
+ * 一時停止・題名の切り替えのたびに区間（TimerSession）を閉じて、再開時に新しい区間を作る。
+ */
 export function useStopwatch() {
-  const running = useLiveQuery(() => db.timers.filter((t) => !t.deleted && t.end === null).first(), [])
+  const run = useLiveQuery(async () => (await db.meta.get(RUN_KEY))?.value as RunState | undefined, [])
+  const sessions =
+    useLiveQuery(async () => (run ? db.timers.filter((t) => t.runId === run.runId && !t.deleted).toArray() : []), [run?.runId]) ?? []
+  const open = sessions.find((t) => t.end === null)
   const [, setTick] = useState(0)
 
-  // 表示更新（1秒ごと）
   useEffect(() => {
-    if (!running) return
+    if (!open) return
     const id = setInterval(() => setTick((n) => n + 1), 1000)
     return () => clearInterval(id)
-  }, [running])
+  }, [open])
 
   // 予定終了を超えたら通知し、後ろの予定を組み直す
   useEffect(() => {
-    if (!running?.blockId) return
+    if (!open?.blockId) return
     const check = async () => {
-      const block = running.blockId ? await db.blocks.get(running.blockId) : undefined
+      const block = open.blockId ? await db.blocks.get(open.blockId) : undefined
       const now = new Date()
       if (!block || new Date(block.end) > now) return
-      if (!running.overrunNotified) {
-        await notify('予定の時間を過ぎました', `「${running.title}」はストップウォッチの時間で記録し、後ろの予定をずらします`)
-        await db.timers.update(running.id, { overrunNotified: true, updatedAt: nowIso() })
+      const fresh = await db.timers.get(open.id)
+      if (fresh && !fresh.overrunNotified) {
+        await notify('予定の時間を過ぎました', `「${open.title}」はストップウォッチの時間で記録し、後ろの予定をずらします`)
+        await db.timers.update(open.id, { overrunNotified: true, updatedAt: nowIso() })
       }
       const settings = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS
       const from = at(dateKey(now), '00:00').toISOString()
       const sameDayAndLater = await db.blocks.where('start').aboveOrEqual(from).toArray()
-      const moved = reflowAfter(sameDayAndLater, running.blockId, now, settings.breakMinutes)
+      const moved = reflowAfter(sameDayAndLater, open.blockId, now, settings.breakMinutes)
       if (moved.length) await db.blocks.bulkPut(moved)
     }
     void check()
     const id = setInterval(check, OVERRUN_CHECK_MS)
     return () => clearInterval(id)
-  }, [running])
+  }, [open?.id, open?.blockId])
 
-  const start = async (target: TimerTarget) => {
-    if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission()
+  const openSession = async (runId: string, target: TimerTarget) => {
     const now = nowIso()
-    const session: TimerSession = { id: newId(), updatedAt: now, start: now, end: null, ...target }
+    const session: TimerSession = { id: newId(), updatedAt: now, start: now, end: null, runId, ...target }
     await db.timers.add(session)
   }
-
-  const stop = async () => {
-    if (!running) return
-    await db.timers.update(running.id, { end: nowIso(), updatedAt: nowIso() })
+  const closeOpen = async () => {
+    if (open) await db.timers.update(open.id, { end: nowIso(), updatedAt: nowIso() })
   }
 
-  /** 題名の切り替え = 今の区間を閉じて、新しい題名で次の区間を始める */
+  const start = async (target: TimerTarget) => {
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
+    const runId = newId()
+    await db.meta.put({ key: RUN_KEY, value: { runId, target } satisfies RunState })
+    await openSession(runId, target)
+  }
+  const pause = closeOpen
+  const resume = async () => {
+    if (run && !open) await openSession(run.runId, run.target)
+  }
+  /** 記録して終了 */
+  const finish = async () => {
+    await closeOpen()
+    await db.meta.delete(RUN_KEY)
+  }
+  /** この回の計測を取り消す */
+  const reset = async () => {
+    const now = nowIso()
+    await db.timers.bulkPut(sessions.map((s) => ({ ...s, end: s.end ?? now, deleted: true, updatedAt: now })))
+    await db.meta.delete(RUN_KEY)
+  }
+  /** 題名の切り替え。計測中なら区間を分ける */
   const switchTo = async (target: TimerTarget) => {
-    await stop()
-    await start(target)
+    if (!run) return
+    await db.meta.put({ key: RUN_KEY, value: { ...run, target } satisfies RunState })
+    if (open) {
+      await closeOpen()
+      await openSession(run.runId, target)
+    }
   }
 
-  const elapsedMs = running ? Date.now() - new Date(running.start).getTime() : 0
-  return { running, elapsedMs, start, stop, switchTo }
+  const elapsedMs = sessions.reduce((s, t) => s + ((t.end ? new Date(t.end).getTime() : Date.now()) - new Date(t.start).getTime()), 0)
+  return { run, running: !!open, paused: !!run && !open, elapsedMs, start, pause, resume, finish, reset, switchTo }
 }
