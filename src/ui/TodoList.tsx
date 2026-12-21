@@ -30,7 +30,8 @@ export function TodoList({ date }: { date: string }) {
   const order = [...groups.keys()].sort((a, b) => (a ? (subjects.get(a)?.order ?? 99) : 100) - (b ? (subjects.get(b)?.order ?? 99) : 100))
 
   const total = study.reduce((s, b) => s + blockMinutes(b), 0)
-  const left = study.filter((b) => !isDone(b, now) && b.status !== 'skipped').reduce((s, b) => s + blockMinutes(b), 0)
+  // 残り = まだ完了していない予定（チェックを外した予定も残りに戻す）。実績分ではなく予定の長さで数える
+  const left = study.filter((b) => !isDone(b, now)).reduce((s, b) => s + minutesBetween(new Date(b.start), new Date(b.end)), 0)
 
   const toggle = (b: Block) =>
     db.blocks.update(b.id, { status: isDone(b, now) ? 'skipped' : 'done', updatedAt: nowIso() })
