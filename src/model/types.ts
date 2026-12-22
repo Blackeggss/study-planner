@@ -82,6 +82,10 @@ export interface Block extends BaseRecord {
   /** どこから生まれたか（固定予定ルールの展開・自動分散・手動） */
   source: 'manual' | 'rule' | 'auto' | 'claude'
   ruleId?: string
+  /** 0時の繰り越しで作った予定 → 元の予定の id */
+  carriedFrom?: string
+  /** 繰り越した元の予定 → 繰り越し先の id（二重に繰り越さないため） */
+  carriedTo?: string
 }
 
 /** 曜日ごとの固定予定（時間割など）。日付ごとの Block に展開され、展開後は個別に移動可 */

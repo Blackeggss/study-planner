@@ -94,7 +94,7 @@ h3 { font-size: 13px; margin: 0; }
 /* タイムライン: 1分 = --ppm px */
 .timeline-wrap { position: relative; height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
 .timeline-scroll { overflow: auto; overscroll-behavior: contain; padding: 0 16px 0 0; }
-.edge-hint { position: relative; height: 0; overflow: hidden; font-size: 12px; color: var(--muted); text-align: center; transition: height .12s; }
+.edge-hint { position: relative; height: 0; overflow: hidden; font-size: 12px; color: var(--muted); text-align: center; }
 .edge-hint.active { height: 26px; line-height: 26px; border-bottom: 1px solid var(--line); }
 .edge-hint.next.active { border-bottom: 0; border-top: 1px solid var(--line); }
 .edge-bar { position: absolute; left: 0; top: 0; height: 2px; background: var(--text); }

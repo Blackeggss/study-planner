@@ -27,6 +27,9 @@ export function Timeline({ date, onChangeDate }: { date: string; onChangeDate: (
   const blocks = useLiveQuery(() => db.blocks.where('start').between(from, to).filter((b) => !b.deleted).toArray(), [from, to]) ?? []
   const ref = useRef<HTMLDivElement>(null)
   const pendingScroll = useRef<'top' | 'bottom' | 'now'>('now')
+  /** 日付を切り替えた直後は、慣性スクロールの残りで遠くへ流れないよう少しの間スクロールを止める */
+  const settleUntil = useRef(0)
+  const switchedAt = useRef(0)
   const [pull, setPull] = useState<{ edge: Edge; amount: number }>({ edge: null, amount: 0 })
   const [editing, setEditing] = useState<{ block: Block; isNew: boolean } | null>(null)
   const [deleted, setDeleted] = useState<Block | null>(null)
@@ -37,20 +40,29 @@ export function Timeline({ date, onChangeDate }: { date: string; onChangeDate: (
   }, [deleted])
   const onOpen = (block: Block, isNew: boolean) => setEditing({ block, isNew })
 
-  // 日付が変わったときのスクロール位置（前日へ→一番下、翌日へ→一番上、それ以外→今の時刻）
+  // 日付が変わったときのスクロール位置（前日へ→その日の一番遅い時間、翌日へ→一番上、それ以外→今の時刻）
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const how = pendingScroll.current
-    if (how === 'top') el.scrollTop = 0
-    else if (how === 'bottom') el.scrollTop = el.scrollHeight
-    else {
-      const now = new Date()
-      const base = date === dateKey(now) ? minutesBetween(at(date, '00:00'), now) - 60 : 7 * 60
-      el.scrollTop = Math.max(0, base * PPM)
+    const apply = () => {
+      if (how === 'top') el.scrollTop = 0
+      else if (how === 'bottom') {
+        // 前の日の一番遅い時間（24時の境目）が画面の下端に来るように
+        const nextPart = el.querySelector<HTMLElement>('.day.next')
+        el.scrollTop = nextPart ? nextPart.offsetTop - el.clientHeight : el.scrollHeight
+      } else {
+        const now = new Date()
+        const base = date === dateKey(now) ? minutesBetween(at(date, '00:00'), now) - 60 : 7 * 60
+        el.scrollTop = Math.max(0, base * PPM)
+      }
     }
+    apply()
+    // 「さらにスクロールで…」の表示が消えると画面の高さが変わるので、消えた後にもう一度合わせる
+    const t = window.setTimeout(apply, 80)
     pendingScroll.current = 'now'
     setPull({ edge: null, amount: 0 })
+    return () => clearTimeout(t)
   }, [date])
 
   useEffect(() => {
@@ -60,6 +72,11 @@ export function Timeline({ date, onChangeDate }: { date: string; onChangeDate: (
     const atBottom = () => el.scrollTop + el.clientHeight >= el.scrollHeight - 1
     const go = (edge: Edge) => {
       pendingScroll.current = edge === 'prev' ? 'bottom' : 'top'
+      switchedAt.current = Date.now()
+      settleUntil.current = Date.now() + 700
+      // iPhone の慣性スクロールを止める
+      el.style.overflowY = 'hidden'
+      setTimeout(() => (el.style.overflowY = ''), 450)
       onChangeDate(addDays(date, edge === 'prev' ? -1 : 1))
     }
 
@@ -67,6 +84,12 @@ export function Timeline({ date, onChangeDate }: { date: string; onChangeDate: (
     let wheelEdge: Edge = null
     let idle: number | undefined
     const onWheel = (e: WheelEvent) => {
+      if (Date.now() < settleUntil.current) {
+        // 切り替え直後のホイール（トラックパッドの慣性）は捨てる。続いている間は延長（最大1.5秒）
+        e.preventDefault()
+        settleUntil.current = Math.max(settleUntil.current, Math.min(Date.now() + 200, switchedAt.current + 1500))
+        return
+      }
       const edge: Edge = e.deltaY < 0 && atTop() ? 'prev' : e.deltaY > 0 && atBottom() ? 'next' : null
       if (!edge) {
         wheelPull = 0
@@ -108,7 +131,7 @@ export function Timeline({ date, onChangeDate }: { date: string; onChangeDate: (
       setPull({ edge: null, amount: 0 })
     }
 
-    el.addEventListener('wheel', onWheel, { passive: true })
+    el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('touchstart', onTouchStart, { passive: true })
     el.addEventListener('touchmove', onTouchMove, { passive: true })
     el.addEventListener('touchend', onTouchEnd)

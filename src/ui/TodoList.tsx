@@ -73,6 +73,7 @@ export function TodoList({ date }: { date: string }) {
                       <span className="todo-time">{hm(b.start)}</span>
                       <span className="todo-title">
                         {b.title}
+                        {b.carriedFrom && <span className="muted">（繰り越し）</span>}
                         {b.amount && t ? <span className="muted"> {b.amount}{t.unit.label}</span> : null}
                       </span>
                     </label>
