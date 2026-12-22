@@ -143,7 +143,7 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
 /** 「次の予定」の通知の設定。通知サーバー（Cloudflare Worker）の URL を入れて有効にする */
 function PushSettings() {
   const [cfg, setCfg] = useState(loadPush)
-  const [url, setUrl] = useState(cfg?.url ?? '')
+  const [url, setUrl] = useState(cfg?.url ?? 'https://study-planner-push.blackeggs-webar.workers.dev')
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const run = async (f: () => Promise<void>) => {

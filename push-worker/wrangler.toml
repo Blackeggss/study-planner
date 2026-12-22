@@ -7,6 +7,7 @@ compatibility_date = "2026-12-01"
 [triggers]
 crons = ["* * * * *"]
 
-# 端末の通知先と、通知する予定の一覧を保存する。id は初回デプロイ時に自動で作られる
+# 端末の通知先と、通知する予定の一覧を保存する（初回デプロイで自動作成された KV）
 [[kv_namespaces]]
 binding = "PUSH"
+id = "af1b741b3d6642b5b376ed032f73ba90"
