@@ -1,0 +1,12 @@
+# 勉強計画の「次の予定」通知を送る Cloudflare Worker（無料枠で動く）
+name = "study-planner-push"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# 1分ごとに、時刻が来た予定の通知を送る
+[triggers]
+crons = ["* * * * *"]
+
+# 端末の通知先と、通知する予定の一覧を保存する。id は初回デプロイ時に自動で作られる
+[[kv_namespaces]]
+binding = "PUSH"

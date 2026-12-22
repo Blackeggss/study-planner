@@ -47,6 +47,8 @@ async function notify(title: string, body: string) {
  * 開始 → (一時停止 ⇄ 再開) → 記録 で1回分。リセットはその回の区間をすべて取り消す。
  * 一時停止・題名の切り替えのたびに区間（TimerSession）を閉じて、再開時に新しい区間を作る。
  */
+export type Stopwatch = ReturnType<typeof useStopwatch>
+
 export function useStopwatch() {
   const run = useLiveQuery(async () => (await db.meta.get(RUN_KEY))?.value as RunState | undefined, [])
   const sessions =

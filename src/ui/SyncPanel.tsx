@@ -5,6 +5,7 @@ import { deleteProposal } from '../sync/github'
 import { DEFAULT_REPO, loadConfig, saveConfig } from '../sync/config'
 import { runSync, type ProposalEntry } from '../sync/runSync'
 import { useOnline } from './useOnline'
+import { disablePush, enablePush, loadPush, testPush } from '../notify/push'
 
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
 
@@ -134,7 +135,67 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
           )}
         </>
       )}
+      <PushSettings />
     </div>
+  )
+}
+
+/** 「次の予定」の通知の設定。通知サーバー（Cloudflare Worker）の URL を入れて有効にする */
+function PushSettings() {
+  const [cfg, setCfg] = useState(loadPush)
+  const [url, setUrl] = useState(cfg?.url ?? '')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      await f()
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="push-settings">
+      <h2>次の予定の通知</h2>
+      {cfg ? (
+        <>
+          <p className="muted">この端末で有効です。アプリを閉じていても、予定の開始時刻に通知が届きます。</p>
+          <div className="row">
+            <button disabled={busy} onClick={() => run(async () => { await testPush(); setMsg('テスト通知を送りました') })}>
+              テスト通知
+            </button>
+            <button disabled={busy} onClick={() => run(async () => { await enablePush(cfg.url); setMsg('登録し直しました') })}>
+              登録し直す
+            </button>
+            <span className="spacer" />
+            <button className="danger" disabled={busy} onClick={() => run(async () => { await disablePush(); setCfg(null) })}>
+              通知をやめる
+            </button>
+          </div>
+        </>
+      ) : (
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(async () => setCfg(await enablePush(url)))
+          }}
+        >
+          <p className="muted">
+            通知サーバーの URL を入れると、アプリを閉じていても予定の開始時刻に通知が届きます（iPhone はホーム画面に追加したアプリで設定）。
+            入れていない間は、アプリを開いているときだけ通知します。
+          </p>
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://study-planner-push.○○.workers.dev" inputMode="url" />
+          <button className="primary" disabled={busy || !url.trim()}>
+            通知を有効にする
+          </button>
+        </form>
+      )}
+      {msg && <p className={msg.includes('失敗') || msg.includes('でき') ? 'warn' : 'muted'}>{msg}</p>}
+    </section>
   )
 }
 

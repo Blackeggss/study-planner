@@ -7,6 +7,9 @@ import { SyncPanel } from './SyncPanel'
 import { Timeline } from './Timeline'
 import { TodoList } from './TodoList'
 import { useOnline } from './useOnline'
+import { NowPlaying } from './NowPlaying'
+import { useStopwatch } from '../timer/useStopwatch'
+import { useNextNotice } from '../notify/useNextNotice'
 
 type Tab = 'todo' | 'timeline' | 'records'
 
@@ -17,6 +20,8 @@ export function App() {
   const [date, setDateState] = useState(() => dateKey(new Date()))
   const setDate = useCallback((d: string) => setDateState(d), [])
   const online = useOnline()
+  const sw = useStopwatch()
+  useNextNotice()
 
   return (
     <div className="app">
@@ -27,8 +32,9 @@ export function App() {
         <button className="sync-btn" onClick={() => setSyncOpen((v) => !v)} aria-pressed={syncOpen} title="同期とClaudeからの提案">
           同期・提案
         </button>
-        <Stopwatch />
+        <Stopwatch sw={sw} />
       </header>
+      <NowPlaying sw={sw} />
       {syncOpen ? (
         <main style={{ overflow: 'auto' }}>
           <SyncPanel onClose={() => setSyncOpen(false)} />

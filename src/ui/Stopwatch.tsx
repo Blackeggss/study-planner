@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { at, dateKey } from '../model/time'
-import { currentOrNextBlock, targetOf, useStopwatch, type TimerTarget } from '../timer/useStopwatch'
+import { currentOrNextBlock, targetOf, type TimerTarget, type Stopwatch as SW } from '../timer/useStopwatch'
 
-const fmt = (ms: number) => {
+export const fmt = (ms: number) => {
   const s = Math.floor(ms / 1000)
   const p = (n: number) => String(n).padStart(2, '0')
   return `${Math.floor(s / 3600)}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`
@@ -16,8 +16,7 @@ const FREE: TimerTarget = { title: '自習', blockId: null, taskId: null, subjec
  * 開始前から題名（今日の予定 or 自由入力）を選べる。初期値は今の予定、なければ次の予定。
  * 開始後は 記録・一時停止（再開）・リセット。
  */
-export function Stopwatch() {
-  const sw = useStopwatch()
+export function Stopwatch({ sw }: { sw: SW }) {
   const today = dateKey(new Date())
   const choices =
     useLiveQuery(
@@ -56,7 +55,7 @@ export function Stopwatch() {
   }
 
   return (
-    <div className="stopwatch">
+    <div className={`stopwatch${sw.run ? ' has-run' : ''}`}>
       <select value={target.blockId ?? (target.title === FREE.title ? '__free' : '__custom')} onChange={(e) => onSelect(e.target.value)} aria-label="計測する題名">
         {!target.blockId && target.title !== FREE.title && <option value="__custom">{target.title}</option>}
         {choices.map((b) => (

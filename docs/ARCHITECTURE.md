@@ -47,6 +47,11 @@ Claude はこの決定的な計算結果を土台に、難易度の配置（重�
 - 予定の終了時刻を過ぎても計測が続いていたら通知を出し、後ろの予定を順番を保ってずらす（`src/timer/reflow.ts`）。固定予定は動かさず、ぶつかる予定は固定予定の後ろへ回す。
 - iPhone で通知を出すには、ホーム画面に追加したアプリで通知を許可しておく必要がある。アプリを閉じている間は通知が出ない（無料構成の制約）。
 
+## 次の予定の通知
+
+- 通知サーバー（`push-worker/`、Cloudflare Worker の無料枠）を設定すると、アプリを閉じていても予定の開始時刻に Web Push が届く。設定は [PUSH_SETUP.md](PUSH_SETUP.md)。
+- 設定していない間は、アプリを開いているときだけ端末内で通知する。
+
 ## 公開
 
 `main` に push すると GitHub Actions がテスト→ビルドして GitHub Pages（https://blackeggss.github.io/study-planner/ ）に公開する。
