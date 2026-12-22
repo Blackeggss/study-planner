@@ -236,3 +236,4 @@ h3 { font-size: 13px; margin: 0; }
 .toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--ink); color: var(--on-ink); border-radius: var(--radius); padding: 8px 8px 8px 14px; display: flex; align-items: center; gap: 12px; font-size: 13px; z-index: 20; white-space: nowrap; }
 .toast button { background: none; color: var(--on-ink); border-color: var(--on-ink); padding: 3px 10px; }
 .toast button:hover:not(:disabled) { background: var(--on-ink); color: var(--ink); }
+.block.selected { outline: 2px solid var(--c); outline-offset: 1px; z-index: 3; }

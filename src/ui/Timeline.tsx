@@ -190,12 +190,13 @@ interface PartProps {
 }
 
 const LONG_PRESS_MS = 350
+const DOUBLE_TAP_MS = 500
 const MOVE_TOLERANCE = 8
 
 /**
  * 1日分（または翌日の先頭3時間）の表示と、予定の直接操作。
  * - 予定をドラッグで移動、上下の端で伸縮（10分単位）。iPhone は予定を長押ししてから動かす
- * - 予定をタップ/クリック → 編集シート、左上の □ で完了チェック
+ * - 予定を1回タップ/クリック → 選択、2回続けて → 編集シート。左上の □ で完了チェック
  * - 空いた所をダブルクリック（iPhone は長押し）→ その時刻に予定を追加
  */
 function DayPart({ date, hours, blocks, next, scrollRef, onOpen }: PartProps) {
@@ -206,6 +207,20 @@ function DayPart({ date, hours, blocks, next, scrollRef, onOpen }: PartProps) {
   const now = new Date()
   const bodyRef = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<{ id: string; start: string; end: string } | null>(null)
+  /** 1回目のタップは選択だけ。続けてもう1回タップ（ダブルクリック）で編集を開く */
+  const [selected, setSelected] = useState<string | null>(null)
+  const lastTap = useRef<{ id: string; at: number } | null>(null)
+  const tap = (b: Block) => {
+    const t = Date.now()
+    if (lastTap.current?.id === b.id && t - lastTap.current.at < DOUBLE_TAP_MS) {
+      lastTap.current = null
+      setSelected(null)
+      onOpen(b, false)
+    } else {
+      lastTap.current = { id: b.id, at: t }
+      setSelected(b.id)
+    }
+  }
 
   /** 指の位置 → その日の 0:00 からの分 */
   const minuteAt = (clientY: number) => {
@@ -258,7 +273,7 @@ function DayPart({ date, hours, blocks, next, scrollRef, onOpen }: PartProps) {
       const wasActive = active
       cleanup()
       if (wasActive && moved && (latest.start !== b.start || latest.end !== b.end)) void saveBlockTimes(b.id, latest)
-      else if (!moved && mode === 'move') onOpen(b, false)
+      else if (!moved && mode === 'move') tap(b)
       setPreview(null)
     }
     const activate = () => {
@@ -351,6 +366,7 @@ function DayPart({ date, hours, blocks, next, scrollRef, onOpen }: PartProps) {
         ref={bodyRef}
         style={{ height: `calc(${hours * 60} * var(--ppm))` }}
         onDoubleClick={(e) => e.target === e.currentTarget && addAt(e.clientY)}
+        onClick={(e) => e.target === e.currentTarget && setSelected(null)}
         onPointerDown={onBodyPointerDown}
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -369,7 +385,7 @@ function DayPart({ date, hours, blocks, next, scrollRef, onOpen }: PartProps) {
           return (
             <div
               key={b.id}
-              className={`block ${b.kind}${mins < 20 ? ' short' : ''}${done ? ' done' : ''}${b.status === 'skipped' ? ' skipped' : ''}${preview?.id === b.id ? ' dragging' : ''}`}
+              className={`block ${b.kind}${mins < 20 ? ' short' : ''}${done ? ' done' : ''}${b.status === 'skipped' ? ' skipped' : ''}${preview?.id === b.id ? ' dragging' : ''}${selected === b.id ? ' selected' : ''}`}
               style={{
                 top: `calc(${minutesBetween(start, new Date(b.start))} * var(--ppm))`,
                 height: `calc(${mins} * var(--ppm) - 2px)`,
