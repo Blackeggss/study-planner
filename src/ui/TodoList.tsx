@@ -3,6 +3,7 @@ import { db } from '../db/db'
 import { nowIso } from '../model/id'
 import { addDays, at, minutesBetween } from '../model/time'
 import type { Block } from '../model/types'
+import { toggleDone } from './blockEdit'
 import { fmtMin, hm, NO_SUBJECT_COLOR, useSubjects, useTasks } from './hooks'
 
 /** 時刻が過ぎた予定は「やった」扱い。完了マークを外すと skipped */
@@ -33,8 +34,7 @@ export function TodoList({ date }: { date: string }) {
   // 残り = まだ完了していない予定（チェックを外した予定も残りに戻す）。実績分ではなく予定の長さで数える
   const left = study.filter((b) => !isDone(b, now)).reduce((s, b) => s + minutesBetween(new Date(b.start), new Date(b.end)), 0)
 
-  const toggle = (b: Block) =>
-    db.blocks.update(b.id, { status: isDone(b, now) ? 'skipped' : 'done', updatedAt: nowIso() })
+  const toggle = (b: Block) => toggleDone(b, isDone(b, now))
   const setActual = (b: Block, v: string) => {
     const n = Number(v)
     void db.blocks.update(b.id, { actualMinutes: v === '' || isNaN(n) ? undefined : n, updatedAt: nowIso() })
